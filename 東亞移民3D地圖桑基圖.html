@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 地圖桑基圖：東亞各國移入美國流量與比例（1820–2022）</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 16px 28px;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, #0b1120 65%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      padding: 20px 24px 18px;
+      backdrop-filter: blur(8px);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover {
+      border-color: #64748b;
+      color: #ffffff;
+    }
+    .pill-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .stage-wrap {
+      position: relative;
+      background: radial-gradient(circle at 50% 48%, #0f172a 0%, #020617 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 480px;
+    }
+    canvas#mapCanvas {
+      display: block;
+      width: 100%;
+      height: 500px;
+      cursor: grab;
+    }
+    canvas#mapCanvas:active {
+      cursor: grabbing;
+    }
+    .overlay-top-left {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .period-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 7px 13px;
+      backdrop-filter: blur(6px);
+    }
+    .period-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+    .period-tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+    }
+    .drag-hint {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 3px 9px;
+      border-radius: 6px;
+      width: fit-content;
+    }
+    .cam-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cam-btn {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.8);
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      backdrop-filter: blur(4px);
+    }
+    .cam-btn:hover {
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .side-panel {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .side-section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .country-row {
+      margin-bottom: 10px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      transition: border-color 0.15s ease;
+    }
+    .country-row.active-hover {
+      border-color: #38bdf8;
+    }
+    .country-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+      margin-bottom: 5px;
+    }
+    .country-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+    }
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .country-nums {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .bar-bg {
+      width: 100%;
+      height: 7px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .kpi-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+    }
+    .kpi-line {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .kpi-line strong {
+      color: #f8fafc;
+    }
+    .timeline-panel {
+      margin-top: 14px;
+      padding: 14px 18px 12px;
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .playback-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover {
+      border-color: #64748b;
+      background: #1e293b;
+    }
+    .ctrl-btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      min-width: 112px;
+    }
+    .ctrl-btn.primary.paused {
+      background: #16a34a;
+      border-color: #4ade80;
+    }
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .speed-btn {
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .speed-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border-color: #38bdf8;
+    }
+    svg#sparklineSvg {
+      display: block;
+      width: 100%;
+      height: 46px;
+      cursor: pointer;
+    }
+    input[type="range"].time-slider {
+      width: 100%;
+      margin: 4px 0 6px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .tick-labels {
+      display: grid;
+      grid-template-columns: repeat(23, 1fr);
+      gap: 2px;
+      font-size: 0.68rem;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .tick-item {
+      cursor: pointer;
+      padding: 2px 1px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tick-item:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+    .tick-item.active {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 0.83rem;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+      display: none;
+      min-width: 210px;
+    }
+    footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .source-badge {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <header>
+        <div>
+          <h1>3D 地圖桑基圖：東亞各國移入美國流量與比例（1820–2022 財年）</h1>
+          <p class="subtitle">3D 立體跨太平洋流線（線條粗細代表各國佔東亞移入美國比例，可拖曳旋轉、滾輪縮放）</p>
+        </div>
+        <div class="top-controls">
+          <button class="pill-btn active" data-proj="globe" type="button">3D 地球儀視角</button>
+          <button class="pill-btn" data-proj="tilt" type="button">3D 傾斜立體地圖</button>
+          <button class="pill-btn active" id="thicknessToggle" type="button">線寬：依當期佔比 (%)</button>
+        </div>
+      </header>
+
+      <div class="main-grid">
+        <div class="stage-wrap">
+          <canvas id="mapCanvas"></canvas>
+          <div class="overlay-top-left">
+            <div class="period-pill">
+              <span class="period-title" id="periodTitle">1820 to 1829</span>
+              <span class="period-tag" id="periodTag">十年區間合計</span>
+            </div>
+            <div class="drag-hint">滑鼠左鍵拖曳旋轉 3D 視角｜滾輪縮放｜懸停流線看數據</div>
+          </div>
+          <div class="cam-controls">
+            <button class="cam-btn" id="camPacific" type="button">太平洋全景</button>
+            <button class="cam-btn" id="camAsia" type="button">東亞出發端</button>
+            <button class="cam-btn" id="camUsa" type="button">美國目的地</button>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div>
+            <div class="side-section-title">
+              <span>各國移入比例與人數</span>
+              <span style="font-size:0.76rem;color:#94a3b8;" id="modeHint">線寬 = 佔東亞比例</span>
+            </div>
+            <div id="countryBreakdown"></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-line"><span>東亞移入美國總計</span><strong id="kpiEa">—</strong></div>
+            <div class="kpi-line"><span>全體移民美國總計</span><strong id="kpiAll">—</strong></div>
+            <div class="kpi-line"><span>東亞佔全體比例</span><strong id="kpiShare" style="color:#38bdf8;">—</strong></div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="timeline-panel">
+        <div class="playback-bar">
+          <div class="playback-buttons">
+            <button class="ctrl-btn primary" id="playPauseBtn" type="button">⏸ 暫停</button>
+            <button class="ctrl-btn" id="prevBtn" type="button">◀ 上一期</button>
+            <button class="ctrl-btn" id="nextBtn" type="button">下一期 ▶</button>
+            <button class="ctrl-btn" id="resetBtn" type="button">⏮ 重頭播放</button>
+          </div>
+          <div class="speed-group">
+            <span>播放速度：</span>
+            <button class="speed-btn" data-ms="2200" type="button">慢速</button>
+            <button class="speed-btn active" data-ms="1350" type="button">標準</button>
+            <button class="speed-btn" data-ms="700" type="button">快速</button>
+          </div>
+        </div>
+
+        <svg id="sparklineSvg" viewBox="0 0 1140 46" preserveAspectRatio="none"></svg>
+        <input class="time-slider" id="timeSlider" type="range" min="0" max="22" step="1" value="0" aria-label="時間軸滑桿" />
+        <div class="tick-labels" id="tickLabels"></div>
+      </div>
+
+      <footer>
+        <div><span class="source-badge">資料來源：美國國土安全部移民統計年鑑 2022</span>（LPR_fy2022.xlsx — Table 2）</div>
+        <div>註：1820–2019 為每十年區間統計，2020–2022 為單年度數據；1906 年前依原籍國、1906 年起依最後居住國；韓國含北韓與南韓。</div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    const RAW_DATA = {"periods": ["1820 to 1829", "1830 to 1839", "1840 to 1849", "1850 to 1859", "1860 to 1869", "1870 to 1879", "1880 to 1889", "1890 to 1899", "1900 to 1909", "1910 to 1919", "1920 to 1929", "1930 to 1939", "1940 to 1949", "1950 to 1959", "1960 to 1969", "1970 to 1979", "1980 to 1989", "1990 to 1999", "2000 to 2009", "2010 to 2019", "2020", "2021", "2022"], "countries": [{"name": "中國 (China)", "values": [3, 8, 32, 35933, 54028, 133139, 65797, 15268, 19884, 20916, 30648, 5874, 16072, 8836, 14060, 17627, 170897, 342058, 591711, 707314, 39642, 48072, 62022]}, {"name": "香港 (Hong Kong)", "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13781, 67047, 117350, 112132, 116894, 57583, 27341, 2143, 1602, 2564]}, {"name": "日本 (Japan)", "values": [0, 0, 0, 0, 138, 193, 1583, 13998, 139712, 77125, 42057, 2683, 1557, 41968, 40956, 52812, 44150, 66582, 84552, 59145, 4153, 4336, 4248]}, {"name": "韓國 (Korea, 含南北韓)", "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 83, 4845, 27048, 241192, 322708, 179770, 209758, 201059, 16021, 12352, 14899]}, {"name": "台灣 (Taiwan)", "values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 721, 15657, 83155, 119051, 132647, 92657, 53860, 4759, 4233, 4714]}], "eastAsiaTotal": [3, 8, 32, 35933, 54166, 133332, 67380, 29266, 159596, 98041, 72705, 8557, 17712, 70151, 164768, 512136, 768938, 837951, 1036261, 1048719, 66718, 70595, 88447], "allTotal": [128502, 538381, 1427337, 2814554, 2081261, 2742137, 5248568, 3694294, 8202388, 6347380, 4295510, 699375, 856608, 2499268, 3213749, 4248203, 6244379, 9775398, 10299430, 10633446, 707362, 740002, 1018349]};
+
+    // Geographic nodes for East Asian countries/territories and U.S. target hub
+    const ORIGINS = [
+      { name: "中國 (China)",         short: "中國", lat: 34.5, lon: 114.0, color: "#fb7185" },
+      { name: "香港 (Hong Kong)",     short: "香港", lat: 22.3, lon: 114.2, color: "#fbbf24" },
+      { name: "日本 (Japan)",         short: "日本", lat: 36.2, lon: 138.3, color: "#60a5fa" },
+      { name: "韓國 (Korea, 含南北韓)", short: "韓國", lat: 37.5, lon: 127.0, color: "#2dd4bf" },
+      { name: "台灣 (Taiwan)",        short: "台灣", lat: 23.7, lon: 121.0, color: "#a78bfa" }
+    ];
+    const US_DEST = { name: "美國 (United States)", lat: 38.5, lon: -98.5 };
+
+    // Simplified built-in world landmass polygons (fallback & instant render before optional TopoJSON load)
+    const FALLBACK_LAND = [
+      // Eurasia + Africa simplified main outline
+      [[-9,36],[-9,43],[-2,44],[2,51],[9,54],[8,58],[11,58],[12,56],[19,55],[21,60],[28,71],[42,68],[60,70],[74,73],[104,77],[135,71],[170,66],[162,60],[156,51],[141,53],[135,44],[129,40],[129,35],[126,35],[126,39],[121,39],[122,37],[120,35],[122,31],[120,27],[116,23],[110,20],[108,21],[109,12],[105,9],[100,13],[103,2],[99,8],[96,16],[90,22],[80,13],[77,8],[72,20],[67,24],[58,25],[50,29],[56,22],[44,12],[39,21],[34,29],[32,31],[25,32],[11,33],[10,37],[0,36],[-6,36],[-9,36]],
+      // Japan (Honshu + Hokkaido + Kyushu simplified)
+      [[130,31],[131,34],[136,35],[140,36],[141,41],[145,44],[141,45],[140,41],[137,37],[133,35],[130,33],[130,31]],
+      // Taiwan
+      [[120.1,22.0],[121.0,22.8],[121.9,25.1],[120.8,24.8],[120.1,23.2],[120.1,22.0]],
+      // Philippines
+      [[120,14],[122,18],[126,9],[124,6],[120,14]],
+      // Sumatra / Java / Borneo
+      [[95,5],[105,-5],[103,-1],[95,5]],
+      [[109,2],[118,5],[116,-3],[110,-3],[109,2]],
+      // Australia
+      [[114,-22],[122,-17],[131,-12],[136,-12],[137,-15],[142,-11],[146,-18],[153,-27],[150,-37],[141,-38],[136,-35],[128,-32],[115,-34],[114,-22]],
+      // Africa
+      [[-17,15],[-13,28],[-5,36],[10,37],[12,33],[25,32],[33,31],[43,12],[51,12],[41,-2],[40,-11],[35,-20],[28,-33],[18,-34],[14,-22],[12,-6],[8,4],[2,6],[-8,5],[-17,15]],
+      // North America
+      [[-168,65],[-162,55],[-152,60],[-136,58],[-130,54],[-125,48],[-124,40],[-117,32],[-110,24],[-105,20],[-96,16],[-90,14],[-84,10],[-79,9],[-83,15],[-88,21],[-90,21],[-97,26],[-94,29],[-89,30],[-83,29],[-81,25],[-80,31],[-75,35],[-74,40],[-70,42],[-67,45],[-60,46],[-55,52],[-64,60],[-78,63],[-82,68],[-95,70],[-125,70],[-156,71],[-166,68],[-168,65]],
+      // South America
+      [[-79,9],[-72,12],[-62,10],[-50,1],[-35,-6],[-38,-14],[-41,-22],[-48,-28],[-54,-34],[-64,-41],[-68,-54],[-74,-52],[-73,-42],[-71,-30],[-70,-18],[-78,-12],[-81,-5],[-79,9]],
+      // UK & Ireland
+      [[-6,50],[1,51],[0,55],[-4,58],[-6,55],[-6,50]],
+      // Greenland
+      [[-52,60],[-42,60],[-20,72],[-25,82],[-55,81],[-68,76],[-52,60]]
+    ];
+
+    let worldPolygons = FALLBACK_LAND;
+
+    // Optional high-res Natural Earth 110m land upgrade from jsDelivr TopoJSON
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json")
+      .then(r => r.ok ? r.json() : null)
+      .then(topo => {
+        if (!topo || !topo.arcs || !topo.objects || !topo.objects.land) return;
+        const tf = topo.transform;
+        const decodedArcs = topo.arcs.map(arc => {
+          let x = 0, y = 0;
+          return arc.map(pt => {
+            x += pt[0]; y += pt[1];
+            return tf ? [x * tf.scale[0] + tf.translate[0], y * tf.scale[1] + tf.translate[1]] : [x, y];
+          });
+        });
+        function ringCoords(arcIndices) {
+          let coords = [];
+          arcIndices.forEach(idx => {
+            const a = idx < 0 ? [...decodedArcs[~idx]].reverse() : decodedArcs[idx];
+            coords = coords.concat(coords.length ? a.slice(1) : a);
+          });
+          return coords;
+        }
+        const polys = [];
+        const geom = topo.objects.land;
+        const geoms = geom.type === "GeometryCollection" ? geom.geometries : [geom];
+        geoms.forEach(g => {
+          if (g.type === "Polygon") {
+            g.arcs.forEach(r => polys.push(ringCoords(r)));
+          } else if (g.type === "MultiPolygon") {
+            g.arcs.forEach(p => p.forEach(r => polys.push(ringCoords(r))));
+          }
+        });
+        if (polys.length > 0) {
+          worldPolygons = polys;
+        }
+      })
+      .catch(() => { /* keep fallback */ });
+
+    const N_PERIODS = RAW_DATA.periods.length;
+    const MAX_EA_TOTAL = Math.max(...RAW_DATA.eastAsiaTotal);
+
+    let currentIdx = 0;
+    let projMode = "globe"; // "globe" | "tilt"
+    let thicknessByShare = true; // true: 比例 (% of East Asia), false: 絕對人數規模
+    let isPlaying = true;
+    let playIntervalMs = 1350;
+    let playTimer = null;
+    const enabledCountries = new Set(ORIGINS.map((_, i) => i));
+
+    // Camera state: center over North Pacific so East Asia (left) and US (right) both face front
+    let camLon = -172; // degrees
+    let camLat = 26;   // degrees
+    let camZoom = 1.0;
+    let targetCamLon = -172, targetCamLat = 26, targetCamZoom = 1.0;
+
+    // Animated values
+    let displayVals = RAW_DATA.countries.map(c => c.values[0]);
+    let targetVals = [...displayVals];
+    let displayEaTotal = RAW_DATA.eastAsiaTotal[0];
+    let targetEaTotal = displayEaTotal;
+
+    let animTime = 0;
+    let hoveredCountryIdx = -1;
+
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    const sparklineSvg = document.getElementById("sparklineSvg");
+    const slider = document.getElementById("timeSlider");
+    const tickLabelsEl = document.getElementById("tickLabels");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const tooltip = document.getElementById("tooltip");
+    const breakdownEl = document.getElementById("countryBreakdown");
+
+    const fmtNum = (n) => Math.round(n).toLocaleString("zh-TW");
+    const DEG = Math.PI / 180;
+
+    function shortLabel(p) {
+      if (p.includes(" to ")) {
+        const [a, b] = p.split(" to ");
+        return `${a.slice(0, 4)}-${b.slice(2, 4)}`;
+      }
+      return p;
+    }
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    // Build timeline ticks
+    RAW_DATA.periods.forEach((p, idx) => {
+      const d = document.createElement("div");
+      d.className = "tick-item" + (idx === 0 ? " active" : "");
+      d.textContent = shortLabel(p);
+      d.title = p;
+      d.addEventListener("click", () => goToPeriod(idx));
+      tickLabelsEl.appendChild(d);
+    });
+
+    function renderSparkline() {
+      sparklineSvg.innerHTML = "";
+      const W = 1140, H = 46;
+      const slot = W / N_PERIODS;
+      RAW_DATA.eastAsiaTotal.forEach((v, idx) => {
+        const h = Math.max(2, (v / MAX_EA_TOTAL) * (H - 6));
+        const r = svgEl("rect", {
+          x: idx * slot + 4,
+          y: H - h,
+          width: Math.max(6, slot - 8),
+          height: h,
+          rx: 2,
+          fill: idx === currentIdx ? "#38bdf8" : "#334155"
+        });
+        r.addEventListener("click", () => goToPeriod(idx));
+        sparklineSvg.appendChild(r);
+      });
+    }
+
+    function updateSidePanel() {
+      const p = RAW_DATA.periods[currentIdx];
+      const selectedEa = ORIGINS.reduce((acc, _, i) => acc + (enabledCountries.has(i) ? RAW_DATA.countries[i].values[currentIdx] : 0), 0);
+      const ea = selectedEa;
+      const all = RAW_DATA.allTotal[currentIdx];
+      const share = all > 0 ? (ea / all * 100) : 0;
+
+      document.getElementById("periodTitle").textContent = p;
+      document.getElementById("periodTag").textContent = p.includes(" to ") ? "十年區間合計" : "單年度統計";
+      document.getElementById("kpiEa").textContent = fmtNum(ea) + " 人";
+      document.getElementById("kpiAll").textContent = fmtNum(all) + " 人";
+      document.getElementById("kpiShare").textContent = share.toFixed(2) + "%";
+
+      slider.value = currentIdx;
+      Array.from(tickLabelsEl.children).forEach((el, idx) => {
+        el.classList.toggle("active", idx === currentIdx);
+      });
+      renderSparkline();
+
+      breakdownEl.innerHTML = "";
+      ORIGINS.forEach((o, idx) => {
+        const checked = enabledCountries.has(idx);
+        const val = checked ? RAW_DATA.countries[idx].values[currentIdx] : 0;
+        const pct = ea > 0 ? (val / ea * 100) : 0;
+        const pctAll = all > 0 ? (val / all * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "country-row" + (hoveredCountryIdx === idx ? " active-hover" : "");
+        row.style.opacity = checked ? "1" : "0.45";
+        row.innerHTML = `
+          <div class="country-top">
+            <label class="country-name" style="cursor:pointer;">
+              <input type="checkbox" ${checked ? "checked" : ""} style="accent-color:${o.color};cursor:pointer;" />
+              <span class="swatch" style="background:${o.color}"></span>${o.name}
+            </label>
+            <span class="country-nums"><strong>${pct.toFixed(1)}%</strong>（${fmtNum(val)} 人）</span>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill" style="width:${Math.max(val > 0 ? 1.5 : 0, pct)}%; background:${o.color}"></div>
+          </div>
+          <div style="font-size:0.73rem;color:#94a3b8;margin-top:3px;">佔全體美國移民：${pctAll.toFixed(2)}%</div>
+        `;
+        const cb = row.querySelector("input");
+        cb.addEventListener("change", () => {
+          if (cb.checked) {
+            enabledCountries.add(idx);
+          } else if (enabledCountries.size > 1) {
+            enabledCountries.delete(idx);
+          } else {
+            cb.checked = true;
+            return;
+          }
+          targetVals = RAW_DATA.countries.map((c, i) => enabledCountries.has(i) ? c.values[currentIdx] : 0);
+          targetEaTotal = targetVals.reduce((a, b) => a + b, 0);
+          updateSidePanel();
+        });
+        row.addEventListener("mouseenter", () => { hoveredCountryIdx = idx; });
+        row.addEventListener("mouseleave", () => { hoveredCountryIdx = -1; });
+        breakdownEl.appendChild(row);
+      });
+    }
+
+    // 3D Projection Math
+    function latLonToVec3(lat, lon, alt = 1.0) {
+      const phi = lat * DEG;
+      const lam = lon * DEG;
+      return [
+        alt * Math.cos(phi) * Math.sin(lam),
+        alt * Math.sin(phi),
+        alt * Math.cos(phi) * Math.cos(lam)
+      ];
+    }
+
+    function projectPoint(lat, lon, alt, cx, cy, R) {
+      if (projMode === "globe") {
+        const v = latLonToVec3(lat, lon, alt);
+        // Rotate around Y by -camLon, then X by camLat
+        const lam0 = -camLon * DEG;
+        const phi0 = camLat * DEG;
+        const x1 = v[0] * Math.cos(lam0) + v[2] * Math.sin(lam0);
+        const z1 = -v[0] * Math.sin(lam0) + v[2] * Math.cos(lam0);
+        const y1 = v[1];
+
+        const y2 = y1 * Math.cos(phi0) - z1 * Math.sin(phi0);
+        const z2 = y1 * Math.sin(phi0) + z1 * Math.cos(phi0);
+        const x2 = x1;
+
+        return {
+          x: cx + x2 * R,
+          y: cy - y2 * R,
+          z: z2,
+          visible: z2 > -0.02
+        };
+      } else {
+        // 3D Tilted Perspective Map centered near Pacific (172W / 188E)
+        let dLon = lon - camLon;
+        while (dLon > 180) dLon -= 360;
+        while (dLon < -180) dLon += 360;
+        const dLat = lat - camLat;
+
+        const mapX = (dLon / 180) * 2.2;
+        const mapY = (dLat / 90) * 1.15;
+        const mapZ = (alt - 1.0) * 2.1;
+
+        // Tilt plane backward
+        const tilt = 42 * DEG;
+        const ry = mapY * Math.cos(tilt) - mapZ * Math.sin(tilt);
+        const rz = mapY * Math.sin(tilt) + mapZ * Math.cos(tilt);
+        const persp = 2.6 / (2.6 - rz * 0.55);
+
+        return {
+          x: cx + mapX * R * 0.85 * persp,
+          y: cy - ry * R * 0.85 * persp,
+          z: rz + 1.0,
+          visible: Math.abs(dLon) < 168
+        };
+      }
+    }
+
+    // Great-circle slerp between two lat/lon points
+    function slerpLatLon(lat1, lon1, lat2, lon2, t) {
+      const v1 = latLonToVec3(lat1, lon1, 1);
+      const v2 = latLonToVec3(lat2, lon2, 1);
+      let dot = v1[0]*v2[0] + v1[1]*v2[1] + v1[2]*v2[2];
+      dot = Math.max(-1, Math.min(1, dot));
+      const omega = Math.acos(dot);
+      let x, y, z;
+      if (omega < 1e-4) {
+        x = v1[0] + (v2[0] - v1[0]) * t;
+        y = v1[1] + (v2[1] - v1[1]) * t;
+        z = v1[2] + (v2[2] - v1[2]) * t;
+      } else {
+        const s1 = Math.sin((1 - t) * omega) / Math.sin(omega);
+        const s2 = Math.sin(t * omega) / Math.sin(omega);
+        x = s1 * v1[0] + s2 * v2[0];
+        y = s1 * v1[1] + s2 * v2[1];
+        z = s1 * v1[2] + s2 * v2[2];
+      }
+      const len = Math.hypot(x, y, z) || 1;
+      x /= len; y /= len; z /= len;
+      return [Math.asin(y) / DEG, Math.atan2(x, z) / DEG];
+    }
+
+    let hitSegments = []; // for hover detection
+
+    function drawScene(now) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Smoothly interpolate camera & data values
+      camLon += (targetCamLon - camLon) * 0.14;
+      camLat += (targetCamLat - camLat) * 0.14;
+      camZoom += (targetCamZoom - camZoom) * 0.14;
+      for (let i = 0; i < displayVals.length; i++) {
+        displayVals[i] += (targetVals[i] - displayVals[i]) * 0.16;
+      }
+      displayEaTotal += (targetEaTotal - displayEaTotal) * 0.16;
+
+      const cx = W * 0.5;
+      const cy = H * (projMode === "globe" ? 0.52 : 0.56);
+      const R = Math.min(W, H) * 0.42 * camZoom;
+
+      // 1. Globe atmosphere / tilted base plane
+      if (projMode === "globe") {
+        const glow = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R * 1.25);
+        glow.addColorStop(0, "rgba(56, 189, 248, 0.20)");
+        glow.addColorStop(1, "rgba(2, 6, 23, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ocean = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.1, cx, cy, R);
+        ocean.addColorStop(0, "#172554");
+        ocean.addColorStop(0.65, "#0f172a");
+        ocean.addColorStop(1, "#020617");
+        ctx.fillStyle = ocean;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        // Tilted 3D ocean grid boundary
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 1;
+      }
+
+      // 2. Graticule (lat/lon lines)
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 0.8;
+      for (let lat = -60; lat <= 60; lat += 30) {
+        ctx.beginPath();
+        let started = false;
+        for (let lon = -180; lon <= 180; lon += 6) {
+          const p = projectPoint(lat, lon, 1.0, cx, cy, R);
+          if (p.visible) {
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
+          } else {
+            started = false;
+          }
+        }
+        ctx.stroke();
+      }
+      for (let lon = -180; lon < 180; lon += 30) {
+        ctx.beginPath();
+        let started = false;
+        for (let lat = -80; lat <= 80; lat += 5) {
+          const p = projectPoint(lat, lon, 1.0, cx, cy, R);
+          if (p.visible) {
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
+          } else {
+            started = false;
+          }
+        }
+        ctx.stroke();
+      }
+
+      // 3. Landmasses
+      ctx.fillStyle = "rgba(51, 65, 85, 0.65)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.lineWidth = 0.9;
+      worldPolygons.forEach(poly => {
+        ctx.beginPath();
+        let started = false;
+        let visCount = 0;
+        let prevX = 0;
+        poly.forEach(([lon, lat]) => {
+          const p = projectPoint(lat, lon, 1.0, cx, cy, R);
+          if (p.visible) {
+            // Prevent wrap-around artifacts in tilted mode
+            if (started && Math.abs(p.x - prevX) < R * 1.1) {
+              ctx.lineTo(p.x, p.y);
+            } else {
+              ctx.moveTo(p.x, p.y);
+              started = true;
+            }
+            prevX = p.x;
+            visCount++;
+          } else {
+            started = false;
+          }
+        });
+        if (visCount > 2) {
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
+
+      // 4. 3D Sankey Flows (Arcs across the Pacific from each country to U.S.)
+      hitSegments = [];
+      const sumDisp = displayVals.reduce((a, b) => a + b, 0);
+      const exactEa = ORIGINS.reduce((acc, _, i) => acc + (enabledCountries.has(i) ? RAW_DATA.countries[i].values[currentIdx] : 0), 0);
+      const exactAll = RAW_DATA.allTotal[currentIdx];
+
+      // Stacked offsets at U.S. destination so arcs merge like a 3D Sankey column!
+      const totalWidthBudget = thicknessByShare
+        ? 36
+        : Math.max(8, Math.min(48, (displayEaTotal / MAX_EA_TOTAL) * 48));
+
+      const arcWidths = displayVals.map(v => {
+        if (sumDisp <= 0 || v <= 0.1) return 0;
+        return Math.max(1.8, (v / sumDisp) * totalWidthBudget);
+      });
+      const totalArcW = arcWidths.reduce((a, b) => a + b, 0);
+      let usOffset = -totalArcW / 2;
+
+      const usBase = projectPoint(US_DEST.lat, US_DEST.lon, 1.0, cx, cy, R);
+      const usTop = projectPoint(US_DEST.lat, US_DEST.lon, 1.0 + Math.max(0.06, totalArcW * 0.004), cx, cy, R);
+
+      // Draw each country's 3D Sankey ribbon
+      ORIGINS.forEach((orig, idx) => {
+        const w = arcWidths[idx];
+        const exactVal = enabledCountries.has(idx) ? RAW_DATA.countries[idx].values[currentIdx] : 0;
+        const pct = exactEa > 0 ? (exactVal / exactEa * 100) : 0;
+        const pctAll = exactAll > 0 ? (exactVal / exactAll * 100) : 0;
+
+        // Draw origin node pillar
+        const oBase = projectPoint(orig.lat, orig.lon, 1.0, cx, cy, R);
+        const pillarAlt = 1.0 + (w > 0 ? 0.03 + (w / 40) * 0.12 : 0.015);
+        const oTop = projectPoint(orig.lat, orig.lon, pillarAlt, cx, cy, R);
+
+        if (w > 0.2) {
+          const steps = 36;
+          const arcPts = [];
+          const peakAlt = 1.14 + (idx * 0.038); // slight vertical layering so arcs look sculptural in 3D
+
+          // Destination offset on U.S. stacked node
+          const destCenterOffset = usOffset + w / 2;
+          usOffset += w;
+
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const [lat, lon] = slerpLatLon(orig.lat, orig.lon, US_DEST.lat, US_DEST.lon, t);
+            const alt = 1.0 + Math.sin(Math.PI * t) * (peakAlt - 1.0) + (1 - t) * (pillarAlt - 1.0);
+            const p = projectPoint(lat, lon, alt, cx, cy, R);
+            // Smoothly shift destination end to stacked Sankey slot at U.S.
+            p.y += destCenterOffset * Math.pow(t, 3);
+            arcPts.push(p);
+          }
+
+          const isHl = hoveredCountryIdx === idx;
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          // Outer glow
+          ctx.beginPath();
+          let started = false;
+          arcPts.forEach(p => {
+            if (p.visible) {
+              if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+              else ctx.lineTo(p.x, p.y);
+            }
+          });
+          ctx.strokeStyle = orig.color;
+          ctx.globalAlpha = isHl ? 0.92 : (hoveredCountryIdx >= 0 ? 0.28 : 0.72);
+          ctx.lineWidth = w * camZoom;
+          ctx.stroke();
+
+          // Bright core line
+          ctx.globalAlpha = isHl ? 1.0 : 0.85;
+          ctx.lineWidth = Math.max(1, w * camZoom * 0.25);
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          // Animated flow pulses traveling East Asia -> US
+          const pulseCount = 3;
+          for (let k = 0; k < pulseCount; k++) {
+            const ptT = ((now * 0.00045) + k / pulseCount + idx * 0.17) % 1;
+            const pIdx = Math.min(steps, Math.floor(ptT * steps));
+            const pp = arcPts[pIdx];
+            if (pp && pp.visible) {
+              ctx.beginPath();
+              ctx.arc(pp.x, pp.y, Math.max(2.2, w * 0.32 * camZoom), 0, Math.PI * 2);
+              ctx.fillStyle = "#ffffff";
+              ctx.globalAlpha = 0.95;
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          hitSegments.push({ idx, pts: arcPts, width: Math.max(10, w * camZoom + 6), orig, exactVal, pct, pctAll });
+        }
+
+        // Draw origin 3D pillar & label
+        if (oBase.visible) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(oBase.x, oBase.y);
+          ctx.lineTo(oTop.x, oTop.y);
+          ctx.strokeStyle = exactVal > 0 ? orig.color : "#64748b";
+          ctx.lineWidth = exactVal > 0 ? Math.max(4, Math.min(10, w * 0.6)) : 3;
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(oTop.x, oTop.y, exactVal > 0 ? 5 : 3, 0, Math.PI * 2);
+          ctx.fillStyle = exactVal > 0 ? orig.color : "#64748b";
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Label positioning to avoid crowding HK/TW/KR/CN
+          const labelOffsets = [
+            [-14, -10], // CN
+            [-14, 16],  // HK
+            [12, -10],  // JP
+            [-10, -22], // KR
+            [12, 14]    // TW
+          ];
+          const [ox, oy] = labelOffsets[idx];
+          ctx.font = "bold 12px 'Microsoft JhengHei', sans-serif";
+          ctx.textAlign = ox < 0 ? "right" : "left";
+          ctx.fillStyle = exactVal > 0 ? "#f8fafc" : "#64748b";
+          const txt = exactVal > 0 ? `${orig.short} ${pct.toFixed(1)}%` : `${orig.short} 0%`;
+          ctx.fillText(txt, oTop.x + ox, oTop.y + oy);
+          ctx.restore();
+        }
+      });
+
+      // 5. Draw U.S. 3D Stacked Sankey Target Column
+      if (usBase.visible) {
+        ctx.save();
+        // Stacked segments bar at US anchor
+        let curY = usBase.y - totalArcW / 2;
+        ORIGINS.forEach((orig, idx) => {
+          const w = arcWidths[idx];
+          if (w > 0.2) {
+            ctx.fillStyle = orig.color;
+            ctx.fillRect(usBase.x - 5, curY, 10, w);
+            curY += w;
+          }
+        });
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(usBase.x - 5, usBase.y - totalArcW / 2, 10, Math.max(8, totalArcW));
+
+        ctx.font = "bold 13.5px 'Microsoft JhengHei', sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText("美國 (United States)", usBase.x + 12, usBase.y - 4);
+        ctx.font = "12px 'Microsoft JhengHei', sans-serif";
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText(`東亞合計：${fmtNum(exactEa)} 人`, usBase.x + 12, usBase.y + 14);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(drawScene);
+    }
+
+    // Mouse interactions: drag to rotate, wheel to zoom, hover for tooltip
+    let isDragging = false;
+    let lastMX = 0, lastMY = 0;
+
+    canvas.addEventListener("mousedown", (e) => {
+      isDragging = true;
+      lastMX = e.clientX;
+      lastMY = e.clientY;
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (isDragging) {
+        const dx = e.clientX - lastMX;
+        const dy = e.clientY - lastMY;
+        lastMX = e.clientX;
+        lastMY = e.clientY;
+        targetCamLon -= dx * 0.35;
+        targetCamLat = Math.max(-65, Math.min(75, targetCamLat + dy * 0.28));
+        tooltip.style.display = "none";
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (mx < 0 || my < 0 || mx > rect.width || my > rect.height) {
+        if (hoveredCountryIdx !== -1) {
+          hoveredCountryIdx = -1;
+          tooltip.style.display = "none";
+        }
+        return;
+      }
+      // Hit test against 3D arcs
+      let best = null;
+      let bestDist = Infinity;
+      hitSegments.forEach(seg => {
+        for (let i = 0; i < seg.pts.length; i++) {
+          const p = seg.pts[i];
+          if (!p.visible) continue;
+          const d = Math.hypot(mx - p.x, my - p.y);
+          if (d <= seg.width / 2 + 4 && d < bestDist) {
+            bestDist = d;
+            best = seg;
+          }
+        }
+      });
+      if (best) {
+        if (hoveredCountryIdx !== best.idx) {
+          hoveredCountryIdx = best.idx;
+          updateSidePanel();
+        }
+        tooltip.innerHTML = `
+          <div style="font-weight:700;color:${best.orig.color};margin-bottom:4px;">${best.orig.name} → 美國</div>
+          <div>時期：${RAW_DATA.periods[currentIdx]}</div>
+          <div>移入人數：<strong>${fmtNum(best.exactVal)}</strong> 人</div>
+          <div>佔東亞移民比例：<strong>${best.pct.toFixed(1)}%</strong></div>
+          <div>佔全體美國移民：<strong>${best.pctAll.toFixed(2)}%</strong></div>
+        `;
+        tooltip.style.display = "block";
+        tooltip.style.left = Math.min(window.innerWidth - 230, e.clientX + 14) + "px";
+        tooltip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + "px";
+      } else {
+        if (hoveredCountryIdx !== -1) {
+          hoveredCountryIdx = -1;
+          updateSidePanel();
+        }
+        tooltip.style.display = "none";
+      }
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      targetCamZoom = Math.max(0.65, Math.min(2.2, targetCamZoom * factor));
+    }, { passive: false });
+
+    // Camera presets
+    document.getElementById("camPacific").addEventListener("click", () => {
+      targetCamLon = -172; targetCamLat = 26; targetCamZoom = 1.0;
+    });
+    document.getElementById("camAsia").addEventListener("click", () => {
+      targetCamLon = 122; targetCamLat = 30; targetCamZoom = 1.25;
+    });
+    document.getElementById("camUsa").addEventListener("click", () => {
+      targetCamLon = -98; targetCamLat = 37; targetCamZoom = 1.25;
+    });
+
+    // Mode toggles
+    document.querySelectorAll("[data-proj]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-proj]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        projMode = btn.dataset.proj;
+      });
+    });
+
+    const thickBtn = document.getElementById("thicknessToggle");
+    thickBtn.addEventListener("click", () => {
+      thicknessByShare = !thicknessByShare;
+      thickBtn.textContent = thicknessByShare ? "線寬：依當期佔比 (%)" : "線寬：依實際流量規模";
+      document.getElementById("modeHint").textContent = thicknessByShare ? "線寬 = 佔東亞比例" : "線寬 = 實際流量大小";
+    });
+
+    // Timeline playback controls
+    function goToPeriod(idx) {
+      currentIdx = (idx + N_PERIODS) % N_PERIODS;
+      targetVals = RAW_DATA.countries.map((c, i) => enabledCountries.has(i) ? c.values[currentIdx] : 0);
+      targetEaTotal = targetVals.reduce((a, b) => a + b, 0);
+      updateSidePanel();
+    }
+
+    function startPlayback() {
+      if (playTimer) clearInterval(playTimer);
+      isPlaying = true;
+      playPauseBtn.textContent = "⏸ 暫停";
+      playPauseBtn.classList.remove("paused");
+      playTimer = setInterval(() => goToPeriod(currentIdx + 1), playIntervalMs);
+    }
+
+    function pausePlayback() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      isPlaying = false;
+      playPauseBtn.textContent = "▶ 繼續播放";
+      playPauseBtn.classList.add("paused");
+    }
+
+    playPauseBtn.addEventListener("click", () => {
+      if (isPlaying) pausePlayback();
+      else startPlayback();
+    });
+    document.getElementById("prevBtn").addEventListener("click", () => goToPeriod(currentIdx - 1));
+    document.getElementById("nextBtn").addEventListener("click", () => goToPeriod(currentIdx + 1));
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      goToPeriod(0);
+      if (!isPlaying) startPlayback();
+    });
+    slider.addEventListener("input", (e) => goToPeriod(parseInt(e.target.value, 10)));
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        playIntervalMs = parseInt(btn.dataset.ms, 10);
+        if (isPlaying) startPlayback();
+      });
+    });
+
+    // Init
+    updateSidePanel();
+    startPlayback();
+    requestAnimationFrame(drawScene);
+  </script>
+</body>
+</html>
